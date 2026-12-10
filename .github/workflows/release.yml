@@ -43,6 +43,9 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: write
+    env:
+      # llama.cpp's vendored httplib fails against the runner's OpenSSL (const X509_NAME); HTTPS is unused.
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: "ON"
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
