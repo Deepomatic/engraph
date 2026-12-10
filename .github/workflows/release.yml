@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes the linux x86_64 binary consumed by Deepomatic/agent-brain (pinned there by
+# Publishes the linux x86_64 binary (and a macos arm64 one for local use) consumed by Deepomatic/agent-brain (pinned there by
 # version + sha256). Tag format: v<upstream version>-dp.<n>, e.g. v1.7.2-dp.1.
 on:
   push:
@@ -34,3 +34,34 @@ jobs:
           files: |
             engraph-linux-x86_64
             engraph-linux-x86_64.sha256
+
+  # macOS arm64 binary for local use (personal local-knowledge MCP on Apple Silicon).
+  # Not used by agent-brain, which stays on the linux binary above. Runs after the linux
+  # job so the release already exists when this one attaches its files.
+  release-macos:
+    needs: release
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: brew install cmake
+      - name: Unit tests
+        run: cargo test --release --lib
+      - name: Chunker regression gate
+        run: |
+          cargo test --release --lib test_smart_chunk_no_overlap_crawl 2>&1 | tee /tmp/chunker.log
+          grep -qE 'test result: ok\. 1 passed' /tmp/chunker.log
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          cp target/release/engraph engraph-macos-arm64
+          shasum -a 256 engraph-macos-arm64 > engraph-macos-arm64.sha256
+          cat engraph-macos-arm64.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            engraph-macos-arm64
+            engraph-macos-arm64.sha256
